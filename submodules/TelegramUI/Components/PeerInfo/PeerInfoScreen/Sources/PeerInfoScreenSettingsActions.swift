@@ -18,6 +18,7 @@ import PasswordSetupUI
 import InstantPageCache
 import WalletContext
 import UndoUI
+import GOATGRAMUI
 
 extension PeerInfoScreenNode {
     func openSettings(section: PeerInfoSettingsSection) {
@@ -184,6 +185,8 @@ extension PeerInfoScreenNode {
             self.controller?.push(SecureIdAuthController(context: self.context, mode: .list))
         case .watch:
             push(watchSettingsController(context: self.context))
+        case .goatgram:
+            push(goatgramSettingsController(context: self.context))
         case .support:
             let supportPeer = Promise<EnginePeer.Id?>()
             supportPeer.set(context.engine.peers.supportPeerId())

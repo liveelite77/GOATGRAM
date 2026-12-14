@@ -20,6 +20,7 @@ import WalletContext
 import UndoUI
 import PeerNameColorScreen
 import SettingsModel
+import GOATGRAMUI
 
 /// Where a Settings row (or one of its actions) goes: today's `PeerInfoSettingsSection` (`PeerInfoScreen.swift`), for
 /// the Settings tab.
@@ -61,6 +62,7 @@ enum SettingsDestination {
     case stars
     case ton
     case wallet
+    case goatgram
 }
 
 /// Today's Settings destinations (`PeerInfoScreenSettingsActions.swift`'s `openSettings(section:)`, ported to the Settings
@@ -233,6 +235,8 @@ extension SettingsScreen {
             self.push(SecureIdAuthController(context: context, mode: .list))
         case .watch:
             self.trimPush(watchSettingsController(context: context))
+        case .goatgram:
+            self.trimPush(goatgramSettingsController(context: context))
         case .support:
             let presentationData = self.presentationData
             let supportPeer = Promise<EnginePeer.Id?>()

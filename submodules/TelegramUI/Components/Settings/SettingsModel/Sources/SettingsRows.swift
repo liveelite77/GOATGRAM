@@ -129,6 +129,7 @@ public enum SettingsRow: Equatable {
     case sendGift
     case passport
     case watch
+    case goatgram
     case askQuestion
     case faq
     case features
@@ -233,6 +234,7 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection, 
     rows[.payment] = payment
 
     var extra: [SettingsRow] = []
+    extra.append(.goatgram)
     if f.hasPassport {
         extra.append(.passport)
     }

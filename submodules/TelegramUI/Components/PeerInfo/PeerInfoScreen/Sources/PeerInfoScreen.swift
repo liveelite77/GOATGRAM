@@ -185,6 +185,7 @@ enum PeerInfoSettingsSection {
     case premiumGift
     case passport
     case watch
+    case goatgram
     case support
     case faq
     case tips

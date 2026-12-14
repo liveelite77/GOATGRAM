@@ -16,6 +16,8 @@ import WalletContext
 import NewsFeedSupport
 import PeerInfoData
 
+import GOATGRAMUI
+
 enum SettingsSection: Int, CaseIterable {
     case edit
     case phone
@@ -83,6 +85,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }))
     }
     
+    items[.extra]!.append(PeerInfoScreenDisclosureItem(id: 0, text: "GOATGRAM", icon: PresentationResourcesSettings.premium, action: {
+        interaction.openSettings(.goatgram)
+    }))
+
     if let settings = data.globalSettings {
         if settings.premiumGracePeriod {
             items[.phone]!.append(PeerInfoScreenInfoItem(id: 0, title: "Your access to Telegram Premium will expire soon!", text: .markdown("Unfortunately, your latest payment didn't come through. To keep your access to exclusive features, please renew the subscription."), isWarning: true, linkAction: nil))
