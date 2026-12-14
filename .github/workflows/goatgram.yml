@@ -1,0 +1,43 @@
+name: GOATGRAM unsigned build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned GOATGRAM IPA
+    runs-on: xcode-27
+    timeout-minutes: 180
+
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Select project Xcode version
+        shell: bash
+        run: |
+          XCODE_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')"
+          XCODE_PATH="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          if [[ ! -d "$XCODE_PATH" ]]; then
+            echo "Required Xcode $XCODE_VERSION not found at $XCODE_PATH" >&2
+            exit 1
+          fi
+          sudo xcode-select --switch "$XCODE_PATH"
+          xcodebuild -version
+
+      - name: Build unsigned GOATGRAM IPA
+        run: bash ./build-goatgram-unsigned.sh
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GOATGRAM-unsigned-IPA
+          path: GOATGRAM.ipa
+          if-no-files-found: error
+          compression-level: 0
