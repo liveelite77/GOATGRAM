@@ -28,6 +28,7 @@ import MultiAnimationRenderer
 import ComponentDisplayAdapters
 import ChatTitleView
 import AppBundle
+import GOATGRAMUI
 import AvatarVideoNode
 import PeerInfoVisualMediaPaneNode
 import AvatarStoryIndicatorComponent
@@ -720,7 +721,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 credibilityIcon = .scam
             } else if let emojiStatus = peer.emojiStatus {
                 statusIcon = .emojiStatus(emojiStatus)
-            } else if peer.isPremium && !premiumConfiguration.isPremiumDisabled && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile) {
+            } else if ((peer.isPremium && !premiumConfiguration.isPremiumDisabled) || (peer.id == self.context.account.peerId && (GOATGRAMSettingsStore().value.effectiveProfilePremiumEnabled || GOATGRAMSettingsStore().value.effectiveProfileBadgeEnabled))) && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile) {
                 credibilityIcon = .premium
             } else {
                 credibilityIcon = .none

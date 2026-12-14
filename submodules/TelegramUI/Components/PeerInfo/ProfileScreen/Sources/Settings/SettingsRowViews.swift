@@ -14,6 +14,7 @@ import SettingsModel
 import WalletContext
 import NewsFeedSupport
 import DeviceAccess
+import GOATGRAMUI
 
 /// What a Settings row's tap does (today's `PeerInfoInteraction` calls from `PeerInfoSettingsItems.swift`).
 enum SettingsRowAction {
@@ -264,7 +265,7 @@ enum SettingsRowBuilder {
 func settingsFacts(data: PeerInfoScreenData, context: AccountContext) -> SettingsFacts {
     var f = SettingsFacts()
     if case let .user(user) = data.peer {
-        f.isPremium = user.isPremium
+        f.isPremium = user.isPremium || (user.id == context.account.peerId && GOATGRAMSettingsStore().value.effectiveProfilePremiumEnabled)
         f.hasEmojiStatus = user.emojiStatus != nil
     }
     f.hasPhoto = !(data.peer?.profileImageRepresentations.isEmpty ?? true)

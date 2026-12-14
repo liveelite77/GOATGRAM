@@ -20,7 +20,7 @@ final class GOATGRAMSettingsTests: XCTestCase {
         let defaults = UserDefaults(suiteName: self.suiteName)!
         let store = GOATGRAMSettingsStore(defaults: defaults)
 
-        XCTAssertFalse(store.value.modificationsEnabled == false)
+        XCTAssertTrue(store.value.modificationsEnabled)
         XCTAssertFalse(store.value.premiumEnabled)
         XCTAssertEqual(store.value.starsBalance, 0)
         XCTAssertTrue(store.value.giftsEnabled)
@@ -68,5 +68,30 @@ final class GOATGRAMSettingsTests: XCTestCase {
         XCTAssertEqual(store.value.starsBalance, 10)
         XCTAssertEqual(store.value.giftLevel, 2)
         XCTAssertEqual(store.value.starsHistory.first?.kind, "gift upgrade")
+    }
+
+    func testEffectiveVisualFlagsRespectGlobalDisable() {
+        let defaults = UserDefaults(suiteName: self.suiteName)!
+        let store = GOATGRAMSettingsStore(defaults: defaults)
+
+        store.update { settings in
+            settings.modificationsEnabled = true
+            settings.profilePremiumEnabled = true
+            settings.profileBadgesEnabled = true
+            settings.starsEnabled = true
+            settings.giftsEnabled = true
+        }
+        XCTAssertTrue(store.value.effectiveProfilePremiumEnabled)
+        XCTAssertTrue(store.value.effectiveProfileBadgeEnabled)
+        XCTAssertTrue(store.value.effectiveStarsEnabled)
+        XCTAssertTrue(store.value.effectiveGiftsEnabled)
+
+        store.update { settings in
+            settings.modificationsEnabled = false
+        }
+        XCTAssertFalse(store.value.effectiveProfilePremiumEnabled)
+        XCTAssertFalse(store.value.effectiveProfileBadgeEnabled)
+        XCTAssertFalse(store.value.effectiveStarsEnabled)
+        XCTAssertFalse(store.value.effectiveGiftsEnabled)
     }
 }

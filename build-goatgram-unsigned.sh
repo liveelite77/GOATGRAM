@@ -24,7 +24,7 @@ python3 build-system/Make/Make.py \
     --configurationPath build-system/appstore-configuration.json \
     --disableProvisioningProfiles \
     --buildNumber=1 \
-    --configuration=debug_sim_arm64
+    --configuration=debug_arm64
 
 SOURCE_IPA="$ROOT/bazel-bin/Telegram/Telegram.ipa"
 if [[ ! -f "$SOURCE_IPA" ]]; then
@@ -52,16 +52,21 @@ if [[ -f "$PLIST" ]]; then
         /usr/libexec/PlistBuddy -c "Add :CFBundleName string GOATGRAM" "$PLIST"
     /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName GOATGRAM" "$PLIST" 2>/dev/null || \
         /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string GOATGRAM" "$PLIST"
-    /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable GOATGRAM" "$PLIST" 2>/dev/null || \
-        /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string GOATGRAM" "$PLIST"
 fi
 
-if [[ -f "$OUTPUT_APP/Telegram" ]]; then
-    mv "$OUTPUT_APP/Telegram" "$OUTPUT_APP/GOATGRAM"
+if [[ ! -f "$PLIST" ]]; then
+    echo "ERROR: GOATGRAM.app is missing Info.plist." >&2
+    exit 1
 fi
 
-find "$STAGE" -type d -name "_CodeSignature" -prune -exec rm -rf {} +
-find "$STAGE" -type f -name "embedded.mobileprovision" -delete
+EXECUTABLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST")
+if [[ -z "$EXECUTABLE" || ! -x "$OUTPUT_APP/$EXECUTABLE" ]]; then
+    echo "ERROR: CFBundleExecutable=$EXECUTABLE is missing or not executable." >&2
+    exit 1
+fi
+
+find "$STAGE/Payload" -type d -name "_CodeSignature" -prune -exec rm -rf {} +
+find "$STAGE/Payload" -type f \( -name "embedded.mobileprovision" -o -name "CodeResources" -o -name ".sinf" -o -name ".supp" \) -delete
 
 OUTPUT_IPA="$ROOT/GOATGRAM.ipa"
 rm -f "$OUTPUT_IPA"
@@ -73,10 +78,10 @@ if [[ ! -f "$OUTPUT_IPA" ]]; then
 fi
 
 unzip -l "$OUTPUT_IPA" | grep -F "Payload/GOATGRAM.app/" >/dev/null
-if [[ -n "$(find "$STAGE" -name embedded.mobileprovision -print -quit)" ]]; then
+if [[ -n "$(find "$STAGE/Payload" \( -name "_CodeSignature" -o -name "embedded.mobileprovision" -o -name "CodeResources" \) -print -quit)" ]]; then
     echo "ERROR: provisioning profile remains in unsigned IPA." >&2
     exit 1
 fi
 
 echo "Created: $OUTPUT_IPA"
-unzip -l "$OUTPUT_IPA" | grep -E "Payload/GOATGRAM\\.app/(GOATGRAM|Info\\.plist)"
+unzip -l "$OUTPUT_IPA" | grep -E "Payload/GOATGRAM\\.app/(Telegram|Info\\.plist)"

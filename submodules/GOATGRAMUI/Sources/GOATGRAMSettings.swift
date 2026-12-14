@@ -62,6 +62,18 @@ public struct GOATGRAMSettings: Codable, Equatable {
     public var effectiveGiftsEnabled: Bool {
         return self.modificationsEnabled && self.giftsEnabled
     }
+
+    public var effectiveProfilePremiumEnabled: Bool {
+        return self.modificationsEnabled && (self.profilePremiumEnabled || self.premiumEnabled)
+    }
+
+    public var effectiveProfileBadgeEnabled: Bool {
+        return self.modificationsEnabled && (self.profileBadgesEnabled || self.premiumBadgeEnabled)
+    }
+
+    public var effectiveProfileGiftsEnabled: Bool {
+        return self.modificationsEnabled && self.profileGiftsEnabled && self.giftsEnabled
+    }
 }
 
 public final class GOATGRAMSettingsStore {
@@ -108,7 +120,14 @@ public final class GOATGRAMSettingsStore {
     public func changeStarsBalance(by amount: Int64) {
         self.update { settings in
             let oldBalance = settings.starsBalance
-            settings.starsBalance = max(0, oldBalance + amount)
+            if amount >= 0 {
+                let remaining = Int64.max - oldBalance
+                settings.starsBalance = amount >= remaining ? Int64.max : oldBalance + amount
+            } else if amount == Int64.min {
+                settings.starsBalance = 0
+            } else {
+                settings.starsBalance = oldBalance >= -amount ? oldBalance + amount : 0
+            }
             let appliedAmount = settings.starsBalance - oldBalance
             if appliedAmount != 0 {
                 settings.starsHistory.insert(GOATGRAMStarsOperation(kind: amount >= 0 ? "add" : "spend", amount: appliedAmount), at: 0)

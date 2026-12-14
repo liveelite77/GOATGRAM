@@ -1143,6 +1143,12 @@ if __name__ == '__main__':
         help='Enable sandbox.',
     )
     buildParser.add_argument(
+        '--disableProvisioningProfiles',
+        action='store_true',
+        default=False,
+        help='Build without provisioning profiles or application signing for unsigned IPA packaging.',
+    )
+    buildParser.add_argument(
         '--outputBuildArtifactsPath',
         required=False,
         help='Store IPA and DSYM at the specified path after a successful build.',
