@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     name: Build unsigned GOATGRAM IPA
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 180
 
     steps:
@@ -22,12 +22,21 @@ jobs:
       - name: Select project Xcode version
         shell: bash
         run: |
-          XCODE_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')"
+          PROJECT_XCODE_VERSION="$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("versions.json").read_text())["xcode"])')"
+          XCODE_26_6_PATH="/Applications/Xcode_26.6.app/Contents/Developer"
+
+          if [[ -d "$XCODE_26_6_PATH" ]]; then
+            XCODE_VERSION="26.6"
+          else
+            XCODE_VERSION="$PROJECT_XCODE_VERSION"
+          fi
+
           XCODE_PATH="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
           if [[ ! -d "$XCODE_PATH" ]]; then
-            echo "Required Xcode $XCODE_VERSION not found at $XCODE_PATH" >&2
+            echo "Required Xcode $XCODE_VERSION not found at $XCODE_PATH (versions.json specifies $PROJECT_XCODE_VERSION)" >&2
             exit 1
           fi
+
           sudo xcode-select --switch "$XCODE_PATH"
           xcodebuild -version
 
