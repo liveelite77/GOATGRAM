@@ -100,6 +100,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
     private var threadData: MessageHistoryThreadData?
     private var isSearching: Bool = false
     private var avatarSize: CGFloat?
+    private var goatgramSettingsObserver: NSObjectProtocol?
     
     /// Opened from the chat with the user: its buttons (`peerInfoHeaderIsInUserChat`).
     private let isInUserChat: Bool
@@ -390,6 +391,14 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         requestUpdateLayoutImpl = { [weak self] in
             self?.requestUpdateLayout?(false)
         }
+        self.goatgramSettingsObserver = NotificationCenter.default.addObserver(forName: GOATGRAMSettingsStore.didUpdateNotification, object: nil, queue: .main, using: { [weak self] notification in
+            guard let self,
+                  let updatedAccountId = notification.userInfo?["accountId"] as? Int64,
+                  updatedAccountId == self.context.account.id.int64 else {
+                return
+            }
+            self.requestUpdateLayout?(false)
+        })
         
         self.view.addSubview(self.backgroundBannerView)
         self.titleNodeContainer.addSubnode(self.titleNode)
@@ -464,6 +473,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
     
     deinit {
         self.emojiStatusPackDisposable.dispose()
+        if let goatgramSettingsObserver = self.goatgramSettingsObserver {
+            NotificationCenter.default.removeObserver(goatgramSettingsObserver)
+        }
     }
     
     /// VoiceOver: the avatar, name and status (with the buttons, in `PeerInfoHeaderRegularContentNode`), then the gifts
@@ -709,6 +721,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         self.presentationData = presentationData
         
         let premiumConfiguration = PremiumConfiguration.with(appConfiguration: self.context.currentAppConfiguration.with { $0 })
+        let goatgramSettings = GOATGRAMSettingsStore(accountId: self.context.account.id.int64).value
         var credibilityIcon: CredibilityIcon = .none
         var verifiedIcon: CredibilityIcon = .none
         var statusIcon: CredibilityIcon = .none
@@ -721,7 +734,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 credibilityIcon = .scam
             } else if let emojiStatus = peer.emojiStatus {
                 statusIcon = .emojiStatus(emojiStatus)
-            } else if ((peer.isPremium && !premiumConfiguration.isPremiumDisabled) || (peer.id == self.context.account.peerId && (GOATGRAMSettingsStore().value.effectiveProfilePremiumEnabled || GOATGRAMSettingsStore().value.effectiveProfileBadgeEnabled))) && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile) {
+            } else if ((peer.isPremium && !premiumConfiguration.isPremiumDisabled) || (peer.id == self.context.account.peerId && (goatgramSettings.effectiveProfilePremiumEnabled || goatgramSettings.effectiveProfileBadgeEnabled))) && (peer.id != self.context.account.peerId || self.isSettings || self.isMyProfile) {
                 credibilityIcon = .premium
             } else {
                 credibilityIcon = .none

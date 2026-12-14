@@ -16,7 +16,6 @@ import WalletContext
 import NewsFeedSupport
 import PeerInfoData
 
-import GOATGRAMUI
 
 enum SettingsSection: Int, CaseIterable {
     case edit
@@ -53,7 +52,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     var setStatusTitle: String = ""
     let displaySetStatus: Bool
     var hasEmojiStatus = false
-    if case let .user(peer) = data.peer, peer.isPremium || (peer.id == context.account.peerId && GOATGRAMSettingsStore().value.effectiveProfilePremiumEnabled) {
+    if case let .user(peer) = data.peer, peer.isPremium {
         if peer.emojiStatus != nil {
             hasEmojiStatus = true
             setStatusTitle = presentationData.strings.PeerInfo_ChangeEmojiStatus

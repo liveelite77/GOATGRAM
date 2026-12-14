@@ -24,7 +24,6 @@ import InAppPurchaseManager
 import GiftViewScreen
 import UndoUI
 import ContextUI
-import GOATGRAMUI
 import LottieComponent
 import GiftLoadingShimmerView
 import EdgeEffect
@@ -1389,10 +1388,7 @@ final class GiftStoreScreenComponent: Component {
             )
             |> take(1)
             |> map { [weak self] starsState, tonBalance -> [ContextMenuItem] in
-                let goatgram = GOATGRAMSettingsStore().value
-                let starsBalance = goatgram.effectiveStarsEnabled
-                    ? StarsAmount(value: goatgram.starsBalance, nanos: 0)
-                    : (starsState?.balance ?? .zero)
+                let starsBalance = starsState?.balance ?? .zero
                 
                 var items: [ContextMenuItem] = []
                 

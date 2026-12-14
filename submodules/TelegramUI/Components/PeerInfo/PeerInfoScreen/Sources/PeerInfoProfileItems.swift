@@ -17,6 +17,7 @@ import AvatarNode
 import PeerNameColorItem
 import BoostLevelIconComponent
 import PeerInfoData
+import GOATGRAMUI
 
 private let enabledPublicBioEntities: EnabledEntityTypes = [.allUrl, .mention, .hashtag]
 private let enabledPrivateBioEntities: EnabledEntityTypes = [.internalUrl, .mention, .hashtag]
@@ -98,6 +99,8 @@ func infoItems(
     }
     
     if case let .user(user) = data.peer {
+        let isOwnAccount = user.id == context.account.peerId
+        let goatgramSettings = GOATGRAMSettingsStore(accountId: context.account.id.int64).value
         let ItemCallList = 1000
         let ItemPersonalChannelHeader = 2000
         let ItemPersonalChannel = 2001
@@ -135,6 +138,9 @@ func infoItems(
         let ItemAgentAddProvider = 9101
         let ItemAgentProvidersInfo = 9102
         let ItemCommunity = 10000
+        let ItemGoatgramDemoGift = 15000
+        let ItemGoatgramDemoCollectible = 15001
+        let ItemGoatgramDemoPremiumEffect = 15002
         
         if let cachedUserData = data.cachedData as? CachedUserData, cachedUserData.flags.contains(.unofficialSecurityRisk) {
             items[.unofficial]!.append(PeerInfoScreenInfoItem(id: 0, title: "", text: .plain(presentationData.strings.PeerInfo_UnofficialSecurityRisk(EnginePeer(user).compactDisplayTitle).string), style: .compact, linkAction: nil))
@@ -180,19 +186,43 @@ func infoItems(
             ))
         }
         
-        if let phone = user.phone {
+        if let phone = user.phone, !isOwnAccount || (goatgramSettings.modificationsEnabled && goatgramSettings.profilePhoneEnabled) {
             let formattedPhone = formatPhoneNumber(context: context, number: phone)
             let label: String
-            if formattedPhone.hasPrefix("+888 ") {
-                label = presentationData.strings.UserInfo_AnonymousNumberLabel
+            if isOwnAccount {
+                label = "Phone (local display)"
             } else {
-                label = presentationData.strings.ContactInfo_PhoneLabelMobile
+                if formattedPhone.hasPrefix("+888 ") {
+                    label = presentationData.strings.UserInfo_AnonymousNumberLabel
+                } else {
+                    label = presentationData.strings.ContactInfo_PhoneLabelMobile
+                }
             }
             items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: label, text: formattedPhone, textColor: .accent, action: { node, progress in
-                interaction.openPhone(phone, node, nil, progress)
+                if !isOwnAccount {
+                    interaction.openPhone(phone, node, nil, progress)
+                }
             }, longTapAction: nil, contextAction: { node, gesture, _ in
-                interaction.openPhone(phone, node, gesture, nil)
+                if !isOwnAccount {
+                    interaction.openPhone(phone, node, gesture, nil)
+                }
             }, requestLayout: { animated in
+                interaction.requestLayout(animated)
+            }))
+        }
+        if isOwnAccount && goatgramSettings.effectiveProfileGiftsEnabled {
+            let decoration = goatgramSettings.giftDecorationsEnabled ? " - decorated demo" : ""
+            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemGoatgramDemoGift, label: "GOATGRAM - DEMO GIFT", text: "\(goatgramSettings.selectedGiftName) - Level \(goatgramSettings.giftLevel)\(decoration)", textColor: .primary, action: nil, requestLayout: { animated in
+                interaction.requestLayout(animated)
+            }))
+        }
+        if isOwnAccount && goatgramSettings.effectiveProfileGiftsEnabled && goatgramSettings.nftEnabled {
+            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemGoatgramDemoCollectible, label: "GOATGRAM - DEMO COLLECTIBLE", text: "Not owned - local preview only", textColor: .primary, action: nil, requestLayout: { animated in
+                interaction.requestLayout(animated)
+            }))
+        }
+        if isOwnAccount && goatgramSettings.modificationsEnabled && goatgramSettings.premiumDecorationsEnabled {
+            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemGoatgramDemoPremiumEffect, label: "GOATGRAM - DEMO PREMIUM EFFECT", text: "Local decorative effect enabled", textColor: .primary, action: nil, requestLayout: { animated in
                 interaction.requestLayout(animated)
             }))
         }

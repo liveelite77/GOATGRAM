@@ -79,9 +79,17 @@ fi
 
 unzip -l "$OUTPUT_IPA" | grep -F "Payload/GOATGRAM.app/" >/dev/null
 if [[ -n "$(find "$STAGE/Payload" \( -name "_CodeSignature" -o -name "embedded.mobileprovision" -o -name "CodeResources" \) -print -quit)" ]]; then
-    echo "ERROR: provisioning profile remains in unsigned IPA." >&2
+    echo "ERROR: code signatures or provisioning data remain before packaging." >&2
+    exit 1
+fi
+
+ARCHIVE_FILES="$(unzip -Z1 "$OUTPUT_IPA")"
+printf '%s\n' "$ARCHIVE_FILES" | grep -Fx "Payload/GOATGRAM.app/Info.plist" >/dev/null
+printf '%s\n' "$ARCHIVE_FILES" | grep -Fx "Payload/GOATGRAM.app/$EXECUTABLE" >/dev/null
+if printf '%s\n' "$ARCHIVE_FILES" | grep -E '(^|/)(_CodeSignature(/|$)|embedded.mobileprovision$|CodeResources$|[^/]+\.sinf$|[^/]+\.supp$)' >/dev/null; then
+    echo "ERROR: signed code or provisioning data remains in GOATGRAM.ipa." >&2
     exit 1
 fi
 
 echo "Created: $OUTPUT_IPA"
-unzip -l "$OUTPUT_IPA" | grep -E "Payload/GOATGRAM\\.app/(Telegram|Info\\.plist)"
+printf '%s\n' "$ARCHIVE_FILES" | grep -F -e "Payload/GOATGRAM.app/Info.plist" -e "Payload/GOATGRAM.app/$EXECUTABLE"

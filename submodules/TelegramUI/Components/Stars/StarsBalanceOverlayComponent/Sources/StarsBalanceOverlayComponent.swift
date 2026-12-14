@@ -12,7 +12,6 @@ import MultilineTextWithEntitiesComponent
 import TextFormat
 import Markdown
 import TelegramStringFormatting
-import GOATGRAMUI
 
 public final class StarsBalanceOverlayComponent: Component {
     private let context: AccountContext
@@ -123,8 +122,7 @@ public final class StarsBalanceOverlayComponent: Component {
                             guard let self else {
                                 return
                             }
-                            let goatgram = GOATGRAMSettingsStore().value
-                            self.starsBalance = goatgram.effectiveStarsEnabled ? goatgram.starsBalance : (starsState?.balance.value ?? 0)
+                            self.starsBalance = starsState?.balance.value ?? 0
                             self.tonBalance = tonBalance
                             if !self.isUpdating {
                                 self.state?.updated()

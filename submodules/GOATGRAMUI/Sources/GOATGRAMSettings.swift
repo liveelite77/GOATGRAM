@@ -72,7 +72,7 @@ public struct GOATGRAMSettings: Codable, Equatable {
     }
 
     public var effectiveProfileGiftsEnabled: Bool {
-        return self.modificationsEnabled && self.profileGiftsEnabled && self.giftsEnabled
+        return self.modificationsEnabled && self.profileGiftsEnabled && self.giftProfileEnabled && self.giftsEnabled
     }
 }
 
@@ -80,32 +80,86 @@ public final class GOATGRAMSettingsStore {
     public static let didUpdateNotification = Notification.Name("GOATGRAMSettingsStore.didUpdate")
 
     private let defaults: UserDefaults
-    private let key = "GOATGRAM.settings.v1"
+    private let key: String
+    private let accountId: Int64?
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, accountId: Int64? = nil) {
         self.defaults = defaults
+        self.accountId = accountId
+        if let accountId {
+            self.key = "GOATGRAM.settings.v1.\(accountId)"
+        } else {
+            self.key = "GOATGRAM.settings.v1"
+        }
     }
 
     public var value: GOATGRAMSettings {
-        guard let data = self.defaults.data(forKey: self.key),
-              let settings = try? JSONDecoder().decode(GOATGRAMSettings.self, from: data) else {
+        guard let data = self.defaults.data(forKey: self.key) else {
             return .defaultValue
         }
-        return settings
+        let settings: GOATGRAMSettings
+        do {
+            settings = try JSONDecoder().decode(GOATGRAMSettings.self, from: data)
+        } catch {
+            NSLog("GOATGRAM: failed to decode local settings: %@", String(describing: error))
+            return .defaultValue
+        }
+        var normalized = settings
+        normalized.starsBalance = max(0, normalized.starsBalance)
+        normalized.giftLevel = min(100, max(1, normalized.giftLevel))
+        normalized.starsHistory = Array(normalized.starsHistory.prefix(100))
+        return normalized
     }
 
     public func update(_ update: (inout GOATGRAMSettings) -> Void) {
         var settings = self.value
         update(&settings)
-        if let data = try? JSONEncoder().encode(settings) {
+        do {
+            let data = try JSONEncoder().encode(settings)
             self.defaults.set(data, forKey: self.key)
-            NotificationCenter.default.post(name: GOATGRAMSettingsStore.didUpdateNotification, object: nil)
+            self.postUpdate()
+        } catch {
+            NSLog("GOATGRAM: failed to encode local settings: %@", String(describing: error))
         }
     }
 
     public func reset() {
         self.defaults.removeObject(forKey: self.key)
-        NotificationCenter.default.post(name: GOATGRAMSettingsStore.didUpdateNotification, object: nil)
+        self.postUpdate()
+    }
+
+    public func resetStarsBalance() {
+        self.update { settings in
+            let previousBalance = settings.starsBalance
+            settings.starsBalance = 0
+            if previousBalance > 0 {
+                settings.starsHistory.insert(GOATGRAMStarsOperation(kind: "reset", amount: -previousBalance), at: 0)
+                settings.starsHistory = Array(settings.starsHistory.prefix(100))
+            }
+        }
+    }
+
+    @discardableResult
+    public func upgradeDemoGift(cost: Int64 = 10) -> Bool {
+        guard cost > 0 else {
+            return false
+        }
+        var didUpgrade = false
+        self.update { settings in
+            guard settings.modificationsEnabled,
+                  settings.starsEnabled,
+                  settings.giftsEnabled,
+                  settings.starsBalance >= cost,
+                  settings.giftLevel < 100 else {
+                return
+            }
+            settings.starsBalance -= cost
+            settings.giftLevel += 1
+            settings.starsHistory.insert(GOATGRAMStarsOperation(kind: "gift upgrade", amount: -cost), at: 0)
+            settings.starsHistory = Array(settings.starsHistory.prefix(100))
+            didUpgrade = true
+        }
+        return didUpgrade
     }
 
     public func setStarsBalance(_ balance: Int64) {
@@ -134,5 +188,13 @@ public final class GOATGRAMSettingsStore {
             }
             settings.starsHistory = Array(settings.starsHistory.prefix(100))
         }
+    }
+
+    private func postUpdate() {
+        NotificationCenter.default.post(
+            name: GOATGRAMSettingsStore.didUpdateNotification,
+            object: nil,
+            userInfo: self.accountId.map { ["accountId": $0] }
+        )
     }
 }

@@ -87,7 +87,7 @@ private enum GOATGRAMMainEntry: ItemListNodeEntry {
         case .premium:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Premium", label: "", sectionId: self.section, style: .blocks, action: arguments.openPremium)
         case let .stars(_, balance):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Stars", label: "\(max(0, balance))", sectionId: self.section, style: .blocks, action: arguments.openStars)
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Local demo Stars", label: "\(max(0, balance))", sectionId: self.section, style: .blocks, action: arguments.openStars)
         case .gifts:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Gifts and NFT", label: "", sectionId: self.section, style: .blocks, action: arguments.openGifts)
         case .profile:
@@ -113,7 +113,7 @@ private enum GOATGRAMSectionEntry: ItemListNodeEntry {
     case giftName(PresentationTheme, String)
     case giftReset(PresentationTheme)
     case giftUpgrade(PresentationTheme)
-    case text(PresentationTheme, String)
+    case text(PresentationTheme, Int32, String)
 
     var section: ItemListSectionId { return 0 }
 
@@ -129,7 +129,7 @@ private enum GOATGRAMSectionEntry: ItemListNodeEntry {
         case .giftName: return 31
         case .giftReset: return 32
         case .giftUpgrade: return 33
-        case let .text(_, text): return Int32(text.hashValue)
+        case let .text(_, id, _): return id
         }
     }
 
@@ -155,9 +155,9 @@ private enum GOATGRAMSectionEntry: ItemListNodeEntry {
             if case let .giftName(_, rhsName) = rhs {
                 return lhsName == rhsName
             }
-        case let .text(_, lhsText):
-            if case let .text(_, rhsText) = rhs {
-                return lhsText == rhsText
+        case let .text(_, lhsId, lhsText):
+            if case let .text(_, rhsId, rhsText) = rhs {
+                return lhsId == rhsId && lhsText == rhsText
             }
         case let .starsAdd(lhsTheme):
             if case let .starsAdd(rhsTheme) = rhs {
@@ -210,7 +210,7 @@ private enum GOATGRAMSectionEntry: ItemListNodeEntry {
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Reset local gifts", kind: .destructive, alignment: .center, sectionId: self.section, style: .blocks, action: arguments.resetGifts)
         case .giftUpgrade:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Demo upgrade gift (10 Stars)", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.upgradeGift)
-        case let .text(_, text):
+        case let .text(_, _, text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         }
     }
@@ -232,6 +232,10 @@ private final class GOATGRAMMainArguments {
         self.setEnabled = setEnabled
         self.reset = reset
     }
+}
+
+private final class GOATGRAMControllerRouter {
+    weak var controller: ViewController?
 }
 
 private final class GOATGRAMSectionArguments {
@@ -298,18 +302,19 @@ private func goatgramSectionController(context: AccountContext, title: String, e
             }
         },
         addStars: {
-            store.changeStarsBalance(by: 100)
+            if store.value.effectiveStarsEnabled {
+                store.changeStarsBalance(by: 100)
+            }
             promise.set(.single(store.value))
         },
         spendStars: {
-            store.changeStarsBalance(by: -100)
+            if store.value.effectiveStarsEnabled {
+                store.changeStarsBalance(by: -100)
+            }
             promise.set(.single(store.value))
         },
         resetStars: {
-            store.update { settings in
-                settings.starsBalance = 0
-                settings.starsHistory = []
-            }
+            store.resetStarsBalance()
             promise.set(.single(store.value))
         },
         resetGifts: {
@@ -321,14 +326,7 @@ private func goatgramSectionController(context: AccountContext, title: String, e
             promise.set(.single(store.value))
         },
         upgradeGift: {
-            store.update { settings in
-                if settings.starsBalance >= 10 {
-                    settings.starsBalance -= 10
-                    settings.giftLevel = min(100, settings.giftLevel + 1)
-                    settings.starsHistory.insert(GOATGRAMStarsOperation(kind: "gift upgrade", amount: -10), at: 0)
-                    settings.starsHistory = Array(settings.starsHistory.prefix(100))
-                }
-            }
+            store.upgradeDemoGift()
             promise.set(.single(store.value))
         },
         cycleGift: {
@@ -356,9 +354,9 @@ private func goatgramSectionController(context: AccountContext, title: String, e
 }
 
 public func goatgramSettingsController(context: AccountContext) -> ViewController {
-    let store = GOATGRAMSettingsStore()
+    let store = GOATGRAMSettingsStore(accountId: context.account.id.int64)
     let promise = Promise<GOATGRAMSettings>(store.value)
-    var mainController: ViewController?
+    let router = GOATGRAMControllerRouter()
     var premiumController: ViewController?
     var starsController: ViewController?
     var giftsController: ViewController?
@@ -372,12 +370,12 @@ public func goatgramSettingsController(context: AccountContext) -> ViewControlle
                         .switchItem(presentationData.theme, "Visual Premium", settings.premiumEnabled, 100),
                         .switchItem(presentationData.theme, "Premium badge", settings.premiumBadgeEnabled, 101),
                         .switchItem(presentationData.theme, "Decorative premium effects", settings.premiumDecorationsEnabled, 102),
-                        .text(presentationData.theme, "Local visual simulation only. No real Telegram Premium rights are changed.")
+                        .text(presentationData.theme, 490, "Local visual simulation only. No real Telegram Premium rights are changed.")
                     ]
                 }, store: store, promise: promise)
             }
             if let premiumController {
-                mainController?.push(premiumController)
+                router.controller?.push(premiumController)
             }
         },
         openStars: {
@@ -390,42 +388,42 @@ public func goatgramSettingsController(context: AccountContext) -> ViewControlle
                         .starsAdd(presentationData.theme),
                         .starsSpend(presentationData.theme),
                         .starsReset(presentationData.theme),
-                        .text(presentationData.theme, "No real Stars are purchased, spent or sent to the server.")
+                        .text(presentationData.theme, 490, "No real Stars are purchased, spent or sent to the server.")
                     ]
                     if settings.starsHistory.isEmpty {
-                        entries.append(.text(presentationData.theme, "Local operation history is empty"))
+                        entries.append(.text(presentationData.theme, 491, "Local operation history is empty"))
                     } else {
-                        entries.append(.text(presentationData.theme, "Recent local operations"))
-                        for operation in settings.starsHistory.prefix(10) {
+                        entries.append(.text(presentationData.theme, 491, "Recent local operations"))
+                        for (index, operation) in settings.starsHistory.prefix(10).enumerated() {
                             let sign = operation.amount >= 0 ? "+" : ""
-                            entries.append(.text(presentationData.theme, "\(operation.kind): \(sign)\(operation.amount) Stars"))
+                            entries.append(.text(presentationData.theme, 500 + Int32(index), "\(operation.kind): \(sign)\(operation.amount) Stars"))
                         }
                     }
                     return entries
                 }, store: store, promise: promise)
             }
             if let starsController {
-                mainController?.push(starsController)
+                router.controller?.push(starsController)
             }
         },
         openGifts: {
             if giftsController == nil {
                 giftsController = goatgramSectionController(context: context, title: "Gifts and NFT", entries: { presentationData, settings in
                     [
-                        .switchItem(presentationData.theme, "Show gifts", settings.giftsEnabled, 300),
+                        .switchItem(presentationData.theme, "Enable local gift previews", settings.giftsEnabled, 300),
                         .switchItem(presentationData.theme, "Show NFT collections", settings.nftEnabled, 301),
-                        .switchItem(presentationData.theme, "Show gifts in profile", settings.giftProfileEnabled, 302),
+                        .switchItem(presentationData.theme, "Show demo gift card in profile", settings.giftProfileEnabled, 302),
                         .switchItem(presentationData.theme, "Gift decorations", settings.giftDecorationsEnabled, 303),
                         .giftName(presentationData.theme, settings.selectedGiftName),
                         .giftLevel(presentationData.theme, settings.giftLevel),
                         .giftUpgrade(presentationData.theme),
                         .giftReset(presentationData.theme),
-                        .text(presentationData.theme, "Demonstration only. No NFT ownership or blockchain transaction is created.")
+                        .text(presentationData.theme, 490, "Demonstration only. No NFT ownership or blockchain transaction is created.")
                     ]
                 }, store: store, promise: promise)
             }
             if let giftsController {
-                mainController?.push(giftsController)
+                router.controller?.push(giftsController)
             }
         },
         openProfile: {
@@ -435,13 +433,13 @@ public func goatgramSettingsController(context: AccountContext) -> ViewControlle
                         .switchItem(presentationData.theme, "Visual Premium in profile", settings.profilePremiumEnabled, 400),
                         .switchItem(presentationData.theme, "Decorative badges", settings.profileBadgesEnabled, 401),
                         .switchItem(presentationData.theme, "Local phone number display", settings.profilePhoneEnabled, 402),
-                        .switchItem(presentationData.theme, "Show gifts", settings.profileGiftsEnabled, 403),
-                        .text(presentationData.theme, "All profile changes are local and reversible.")
+                        .switchItem(presentationData.theme, "Show local gifts in profile", settings.profileGiftsEnabled, 403),
+                        .text(presentationData.theme, 490, "All profile changes are local and reversible.")
                     ]
                 }, store: store, promise: promise)
             }
             if let profileController {
-                mainController?.push(profileController)
+                router.controller?.push(profileController)
             }
         },
         setEnabled: { enabled in
@@ -474,6 +472,6 @@ public func goatgramSettingsController(context: AccountContext) -> ViewControlle
     }
 
     let controller = ItemListController(context: context, state: signal)
-    mainController = controller
+    router.controller = controller
     return controller
 }
