@@ -107,8 +107,12 @@ public final class GOATGRAMSettingsStore {
 
     public func changeStarsBalance(by amount: Int64) {
         self.update { settings in
-            settings.starsBalance = max(0, settings.starsBalance + amount)
-            settings.starsHistory.insert(GOATGRAMStarsOperation(kind: amount >= 0 ? "add" : "spend", amount: amount), at: 0)
+            let oldBalance = settings.starsBalance
+            settings.starsBalance = max(0, oldBalance + amount)
+            let appliedAmount = settings.starsBalance - oldBalance
+            if appliedAmount != 0 {
+                settings.starsHistory.insert(GOATGRAMStarsOperation(kind: amount >= 0 ? "add" : "spend", amount: appliedAmount), at: 0)
+            }
             settings.starsHistory = Array(settings.starsHistory.prefix(100))
         }
     }

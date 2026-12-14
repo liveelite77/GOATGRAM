@@ -205,7 +205,7 @@ private enum GOATGRAMSectionEntry: ItemListNodeEntry {
         case let .giftLevel(_, level):
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Demo gift level", label: "\(level)", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
         case let .giftName(_, name):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Demo gift", label: name, sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Demo gift", label: name, sectionId: self.section, style: .blocks, action: arguments.cycleGift)
         case .giftReset:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Reset local gifts", kind: .destructive, alignment: .center, sectionId: self.section, style: .blocks, action: arguments.resetGifts)
         case .giftUpgrade:
@@ -242,8 +242,9 @@ private final class GOATGRAMSectionArguments {
     let resetStars: () -> Void
     let resetGifts: () -> Void
     let upgradeGift: () -> Void
+    let cycleGift: () -> Void
 
-    init(toggle: @escaping (Int32, Bool) -> Void, setStarsText: @escaping (String) -> Void, addStars: @escaping () -> Void, spendStars: @escaping () -> Void, resetStars: @escaping () -> Void, resetGifts: @escaping () -> Void, upgradeGift: @escaping () -> Void) {
+    init(toggle: @escaping (Int32, Bool) -> Void, setStarsText: @escaping (String) -> Void, addStars: @escaping () -> Void, spendStars: @escaping () -> Void, resetStars: @escaping () -> Void, resetGifts: @escaping () -> Void, upgradeGift: @escaping () -> Void, cycleGift: @escaping () -> Void) {
         self.toggle = toggle
         self.setStarsText = setStarsText
         self.addStars = addStars
@@ -251,6 +252,7 @@ private final class GOATGRAMSectionArguments {
         self.resetStars = resetStars
         self.resetGifts = resetGifts
         self.upgradeGift = upgradeGift
+        self.cycleGift = cycleGift
     }
 }
 
@@ -328,6 +330,17 @@ private func goatgramSectionController(context: AccountContext, title: String, e
                 }
             }
             promise.set(.single(store.value))
+        },
+        cycleGift: {
+            store.update { settings in
+                let gifts = ["Demo Gift", "Pluto", "Aurora", "Crystal"]
+                if let index = gifts.firstIndex(of: settings.selectedGiftName) {
+                    settings.selectedGiftName = gifts[(index + 1) % gifts.count]
+                } else {
+                    settings.selectedGiftName = gifts[0]
+                }
+            }
+            promise.set(.single(store.value))
         }
     )
 
@@ -370,7 +383,7 @@ public func goatgramSettingsController(context: AccountContext) -> ViewControlle
         openStars: {
             if starsController == nil {
                 starsController = goatgramSectionController(context: context, title: "Stars", entries: { presentationData, settings in
-                    [
+                    var entries: [GOATGRAMSectionEntry] = [
                         .switchItem(presentationData.theme, "Local demo balance", settings.starsEnabled, 200),
                         .starsBalance(presentationData.theme, settings.starsBalance),
                         .starsInput(presentationData.theme, settings.starsBalance),
@@ -379,6 +392,16 @@ public func goatgramSettingsController(context: AccountContext) -> ViewControlle
                         .starsReset(presentationData.theme),
                         .text(presentationData.theme, "No real Stars are purchased, spent or sent to the server.")
                     ]
+                    if settings.starsHistory.isEmpty {
+                        entries.append(.text(presentationData.theme, "Local operation history is empty"))
+                    } else {
+                        entries.append(.text(presentationData.theme, "Recent local operations"))
+                        for operation in settings.starsHistory.prefix(10) {
+                            let sign = operation.amount >= 0 ? "+" : ""
+                            entries.append(.text(presentationData.theme, "\(operation.kind): \(sign)\(operation.amount) Stars"))
+                        }
+                    }
+                    return entries
                 }, store: store, promise: promise)
             }
             if let starsController {
